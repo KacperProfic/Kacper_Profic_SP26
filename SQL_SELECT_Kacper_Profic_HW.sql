@@ -28,7 +28,7 @@ SELECT
 FROM public.film f 
 INNER JOIN public.film_category fc ON f.film_id = fc.film_id 
 INNER JOIN public.category c ON c.category_id = fc.category_id 
-WHERE c.name = 'Animation' 
+WHERE UPPER(c.name) = 'ANIMATION' 
 	AND f.release_year BETWEEN 2017 AND 2019 
 	AND f.rental_rate > 1 
 	AND f.rating IN ('G', 'PG') 
@@ -55,7 +55,7 @@ WHERE release_year BETWEEN 2017 AND 2019
         
 			SELECT category_id 
             FROM public.category 
-            WHERE name = 'Animation'
+            WHERE UPPER(name) = 'ANIMATION'
         ) 
 	)
 ORDER BY title;
@@ -70,7 +70,7 @@ WITH AnimatedFilms AS (
 	SELECT fc.film_id
 	FROM public.film_category fc
 	INNER JOIN public.category c ON fc.category_id = c.category_id
-	WHERE c.name = 'Animation'
+	WHERE UPPER(c.name) = 'ANIMATION'
 )
 SELECT 
     f.title, 
@@ -132,7 +132,7 @@ INNER JOIN public.rental r ON p.rental_id = r.rental_id
 INNER JOIN public.inventory i ON r.inventory_id = i.inventory_id
 INNER JOIN public.store s ON i.store_id = s.store_id
 INNER JOIN public.address a ON s.address_id = a.address_id
-WHERE p.payment_date > '2017-04-01 00:00:00'
+WHERE p.payment_date >= '2017-04-01 00:00:00'
 GROUP BY a.address, 
     a.address2
     
@@ -150,7 +150,7 @@ Just takes a few more lines of code to write.
  	FROM public.payment p 
  	INNER JOIN public.rental r ON p.rental_id = r.rental_id
  	INNER JOIN public.inventory i ON r.inventory_id = i.inventory_id
- 	WHERE p.payment_date > '2017-04-01 00:00:00'
+ 	WHERE p.payment_date >= '2017-04-01 00:00:00'
  	GROUP BY i.store_id
  )
  
@@ -213,7 +213,7 @@ SELECT a.first_name, a.last_name,  count(fa.film_id) AS number_of_movies
 FROM public.film_actor fa
 INNER JOIN public.actor a ON fa.actor_id = a.actor_id
 INNER JOIN public.film f ON fa.film_id = f.film_id
-WHERE f.RELEASE_YEAR > 2015
+WHERE f.RELEASE_YEAR >= 2015
 GROUP BY 
 	a.actor_id, 
     a.first_name, 
@@ -235,7 +235,7 @@ SELECT fa.actor_id,
 		count(fa.film_id) AS number_of_movies
 FROM public.film_actor fa 
 INNER JOIN public.film f ON fa.film_id = f.film_id
-WHERE f.release_year > 2015
+WHERE f.release_year >= 2015
 GROUP BY fa.actor_id
 )
 
@@ -262,7 +262,7 @@ SELECT
         FROM public.film_actor fa
         INNER JOIN public.film f ON fa.film_id = f.film_id
         WHERE fa.actor_id = a.actor_id 
-          AND f.release_year > 2015
+          AND f.release_year >= 2015
     ) AS number_of_movies
 FROM public.actor a
 WHERE (
@@ -270,7 +270,7 @@ WHERE (
     FROM public.film_actor fa
     INNER JOIN public.film f ON fa.film_id = f.film_id
     WHERE fa.actor_id = a.actor_id 
-      AND f.release_year > 2015
+      AND f.release_year >= 2015
 ) > 0
 ORDER BY 
     number_of_movies DESC
@@ -302,13 +302,13 @@ This approach is super efficient, we only scans the database once
 */ 
 SELECT 
     f.release_year,
-    SUM(CASE WHEN c.name = 'Drama' THEN 1 ELSE 0 END) AS number_of_drama_movies,
-    SUM(CASE WHEN c.name = 'Travel' THEN 1 ELSE 0 END) AS number_of_travel_movies,
-    SUM(CASE WHEN c.name = 'Documentary' THEN 1 ELSE 0 END) AS number_of_documentary_movies
+    SUM(CASE WHEN UPPER(c.name) = 'DRAMA' THEN 1 ELSE 0 END) AS number_of_drama_movies,
+    SUM(CASE WHEN UPPER(c.name) = 'TRAVEL' THEN 1 ELSE 0 END) AS number_of_travel_movies,
+    SUM(CASE WHEN UPPER(c.name) = 'DOCUMENTARY' THEN 1 ELSE 0 END) AS number_of_documentary_movies
 FROM public.film f
 INNER JOIN public.film_category fc ON f.film_id = fc.film_id
 INNER JOIN public.category c ON c.category_id = fc.category_id
-WHERE c.name IN ('Drama', 'Travel', 'Documentary')
+WHERE UPPER(c.name) IN ('DRAMA', 'TRAVEL', 'DOCUMENTARY')
 GROUP BY 
     f.release_year
 ORDER BY 
@@ -330,7 +330,7 @@ DramaCounts AS (
     FROM public.film f
     INNER JOIN public.film_category fc ON f.film_id = fc.film_id
     INNER JOIN public.category c ON c.category_id = fc.category_id
-    WHERE c.name = 'Drama'
+    WHERE UPPER(c.name) = 'DRAMA'
     GROUP BY f.release_year
 ),
 TravelCounts AS (
@@ -338,7 +338,7 @@ TravelCounts AS (
     FROM public.film f
     INNER JOIN public.film_category fc ON f.film_id = fc.film_id
     INNER JOIN public.category c ON c.category_id = fc.category_id
-    WHERE c.name = 'Travel'
+    WHERE UPPER(c.name) = 'TRAVEL'
     GROUP BY f.release_year
 ),
 DocCounts AS (
@@ -346,7 +346,7 @@ DocCounts AS (
     FROM public.film f
     INNER JOIN public.film_category fc ON f.film_id = fc.film_id
     INNER JOIN public.category c ON c.category_id = fc.category_id
-    WHERE c.name = 'Documentary'
+    WHERE UPPER(c.name) = 'DOCUMENTARY'
     GROUP BY f.release_year
 )
 SELECT 
@@ -377,7 +377,7 @@ SELECT DISTINCT
         FROM public.film f
         INNER JOIN public.film_category fc ON f.film_id = fc.film_id
         INNER JOIN public.category c ON fc.category_id = c.category_id
-        WHERE c.name = 'Drama' 
+        WHERE UPPER(c.name) = 'DRAMA' 
           AND f.release_year = f_main.release_year
     ) AS number_of_drama_movies,
     (
@@ -385,7 +385,7 @@ SELECT DISTINCT
         FROM public.film f
         INNER JOIN public.film_category fc ON f.film_id = fc.film_id
         INNER JOIN public.category c ON fc.category_id = c.category_id
-        WHERE c.name = 'Travel' 
+        WHERE UPPER(c.name) = 'TRAVEL' 
           AND f.release_year = f_main.release_year
     ) AS number_of_travel_movies,
     (
@@ -393,7 +393,7 @@ SELECT DISTINCT
         FROM public.film f
         INNER JOIN public.film_category fc ON f.film_id = fc.film_id
         INNER JOIN public.category c ON fc.category_id = c.category_id
-        WHERE c.name = 'Documentary' 
+        WHERE UPPER(c.name) = 'DOCUMENTARY' 
           AND f.release_year = f_main.release_year
     ) AS number_of_documentary_movies
 FROM public.film f_main
