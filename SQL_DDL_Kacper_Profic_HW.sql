@@ -1,3 +1,6 @@
+-- PostgreSQL does not support 'CREATE DATABASE IF NOT EXISTS'.
+CREATE DATABASE hotel_booking_system_db;
+
 CREATE SCHEMA IF NOT EXISTS booking;
 
 
