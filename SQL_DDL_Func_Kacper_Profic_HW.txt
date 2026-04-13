@@ -1,0 +1,165 @@
+
+
+-- ****** TASK 6 ******
+
+
+/*
+What operations do the following functions perform: 
+
+film_in_stock - returns invenotry_id's for specific film in a specifc store. It uses a inventory_in_stock helper function in WHERE clause.
+
+film_not_in_stock - does the same as film_in_stock, it just negates the result with NOT 
+
+inventory_in_stock - Checks if a physical copy of a movie is currently in the store. 
+First, it does a SELECT count(*) to see if the item was ever rented. If not (v_rentals = 0), 
+it returns TRUE. If it was, it runs a second SELECT with a LEFT JOIN on the rental table, 
+looking for rows where return_date IS NULL. 
+If it finds one (v_out > 0), it returns FALSE; otherwise, TRUE.
+
+get_customer_balance - Calculates how much money a customer owes up to a specific date. 
+The code calculates this as the sum of three things: 
+	base rental fees, 
+	late fees,
+	MINUS the sum of previous payments
+
+inventory_held_by_customer - Returns the customer_id of the person currently holding a specific copy of a movie 
+(it searches the rental table by inventory_id where return_date IS NULL)
+
+rewards_report - Generates a list of top customers for the previous month. 
+It builds a string with a query filtering customers using HAVING SUM(amount) > X AND COUNT(customer_id) > Y. 
+It runs this dynamic SQL using EXECUTE, throws the results into a TEMPORARY TABLE tmpCustomer, 
+and then uses a FOR loop to fetch customer details row by row by joining the temp table with the customer table.
+
+last_day - Takes a timestamp and returns the date of the last day of that month
+
+Why does ‘rewards_report’ function return 0 rows? Correct and recreate the function, so that it's able to return rows properly.
+
+last_month_start := CURRENT_DATE - '3 month'::interval;
+ 
+The dvdrental database contains historical data. The function looks for customers who made purchases 3 months ago from today's actual date.
+The payment table is completely empty for 2026, so it returns 0 rows.
+
+
+3. Definitely last_day. It uses inefficient string concatenation and is completely redundant. 
+It can be replaced with this: (date_trunc('month', your_date) + interval '1 month' - interval '1 day')::date.
+
+4.Which functions violate best practices?
+
+rewards_report: This function relies on several outdated practices. 
+It uses dynamic SQL unnecessarily, creates temporary tables that cause extra disk input/output operations, 
+and uses a FOR loop for row-by-row processing. 
+Refactoring this to use a simple RETURN QUERY would make it safer, faster, and much cleaner.
+
+inventory_in_stock: This function is inefficient because it queries the same table twice. 
+once to count records and once to check for missing return dates.
+
+How do ‘group_concat’ and ‘_group_concat’ functions work? (database creation script might help) Where are they used?
+
+The custom group_concat aggregate function and its _group_concat transition function work together to 
+combine multiple text rows into a single comma-separated string (e.g., listing a film's actors in one column). 
+While useful in older databases, this approach is now replaced by PostgreSQL's built-in string_agg() function.
+
+The last_updated function is a dedicated Trigger Function that automatically updates the last_update
+column to the current system timestamp whenever a record is modified. 
+It works by intercepting the update process and assigning CURRENT_TIMESTAMP to the NEW row variable 
+before returning it to the database engine.
+
+In the rewards_report function, tmpSQL is a string variable used to build and run a dynamic query via the EXECUTE command. 
+This function can be recreated without it by using a static RETURN QUERY, 
+which is the standard and most efficient way to handle this logic. 
+Removing dynamic SQL is better because it improves performance through pre-compiled execution plans and 
+eliminates potential security risks like SQL injection.
+
+Can any function produce incorrect results? Why?
+
+Yes, the original get_customer_balance and rewards_report functions produce incorrect results because they rely on CURRENT_DATE, 
+which fails to find data in this historical dataset, and they ignore unreturned rentals when calculating fees.
+
+
+
+*/
+
+--corrected rewards_report function
+
+CREATE OR REPLACE FUNCTION public.rewards_report(min_monthly_purchases integer, min_dollar_amount_purchased numeric)
+RETURNS SETOF customer
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_last_month_start DATE;
+    v_last_month_end DATE;
+BEGIN
+    IF min_monthly_purchases = 0 THEN
+        RAISE EXCEPTION 'Minimum monthly purchases parameter must be > 0';
+    END IF;
+    IF min_dollar_amount_purchased = 0.00 THEN
+        RAISE EXCEPTION 'Minimum monthly dollar amount purchased parameter must be > $0.00';
+    END IF;
+
+    SELECT (date_trunc('month', max(payment_date)) - interval '1 month')::date 
+    INTO v_last_month_start FROM payment;
+    
+    v_last_month_end := (v_last_month_start + interval '1 month' - interval '1 day')::date;
+
+    RETURN QUERY
+    SELECT c.*
+    FROM customer c
+    JOIN payment p ON c.customer_id = p.customer_id
+    WHERE DATE(p.payment_date) BETWEEN v_last_month_start AND v_last_month_end
+    GROUP BY c.customer_id
+    HAVING SUM(p.amount) > min_dollar_amount_purchased 
+       AND COUNT(p.customer_id) > min_monthly_purchases;
+END
+$function$;
+
+
+SELECT * FROM public.rewards_report(2, 100.00);
+
+--get_customer_balance corrected function
+
+CREATE OR REPLACE FUNCTION public.get_customer_balance(p_customer_id integer, p_effective_date timestamp with time zone)
+ RETURNS numeric
+ LANGUAGE plpgsql
+AS $function$
+       --#OK, WE NEED TO CALCULATE THE CURRENT BALANCE GIVEN A CUSTOMER_ID AND A DATE
+       --#THAT WE WANT THE BALANCE TO BE EFFECTIVE FOR. THE BALANCE IS:
+       --#   1) RENTAL FEES FOR ALL PREVIOUS RENTALS
+       --#   2) ONE DOLLAR FOR EVERY DAY THE PREVIOUS RENTALS ARE OVERDUE
+       --#   3) IF A FILM IS MORE THAN RENTAL_DURATION * 2 OVERDUE, CHARGE THE REPLACEMENT_COST
+       --#   4) SUBTRACT ALL PAYMENTS MADE BEFORE THE DATE SPECIFIED
+DECLARE
+    v_rentfees DECIMAL(5,2); --#FEES PAID TO RENT THE VIDEOS INITIALLY
+    v_overfees DECIMAL(5,2); --#CHANGED TO DECIMAL to accommodate replacement_cost
+    v_payments DECIMAL(5,2); --#SUM OF PAYMENTS MADE PREVIOUSLY
+BEGIN
+    SELECT COALESCE(SUM(film.rental_rate),0) INTO v_rentfees
+    FROM film, inventory, rental
+    WHERE film.film_id = inventory.film_id
+      AND inventory.inventory_id = rental.inventory_id
+      AND rental.rental_date <= p_effective_date
+      AND rental.customer_id = p_customer_id;
+
+    SELECT COALESCE(SUM(CASE 
+                           WHEN (COALESCE(rental.return_date, p_effective_date) - rental.rental_date) > (film.rental_duration * 3 * '1 day'::interval)
+                           THEN film.replacement_cost
+                           
+                           WHEN (COALESCE(rental.return_date, p_effective_date) - rental.rental_date) > (film.rental_duration * '1 day'::interval)
+                           THEN EXTRACT(epoch FROM ((COALESCE(rental.return_date, p_effective_date) - rental.rental_date) - (film.rental_duration * '1 day'::interval)))::INTEGER / 86400 
+                           
+                           ELSE 0
+                        END),0) 
+    INTO v_overfees
+    FROM rental, inventory, film
+    WHERE film.film_id = inventory.film_id
+      AND inventory.inventory_id = rental.inventory_id
+      AND rental.rental_date <= p_effective_date
+      AND rental.customer_id = p_customer_id;
+
+    SELECT COALESCE(SUM(payment.amount),0) INTO v_payments
+    FROM payment
+    WHERE payment.payment_date <= p_effective_date
+    AND payment.customer_id = p_customer_id;
+
+    RETURN v_rentfees + v_overfees - v_payments;
+END
+$function$;
