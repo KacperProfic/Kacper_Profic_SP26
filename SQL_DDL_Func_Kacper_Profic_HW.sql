@@ -3,7 +3,7 @@
  
  Current quarter is calculated by EXTRACT(QUARTER FROM CURRENT_DATE) for example for 11.04 it returns 2
  Current year is calculated by extracting YEAR from current_date EXTRACT(YEAR FROM CURRENT_DATE)
- Only categories with sales appear beacause I used 'join' clause so in return we only have matching rows so if 
+ Only categories with sales appear beacause I used ' INNER JOIN ' clause so in return we only have matching rows so if 
  a specific category doesn't have any sales it will be not selected
  Zero sales categories are excluded with having clause where we have condition sum(p.amount) > 0
  I checked if the query is working corectly by changing the where clause to valid date range from the database
@@ -21,10 +21,10 @@ SELECT
 	sum(p.amount) AS total_revenue 
 FROM 
 	public.film_category fc
-JOIN public.category c ON fc.category_id = c.category_id
-JOIN public.inventory i ON fc.film_id = i.film_id
-JOIN public.rental r ON r.inventory_id = i.inventory_id
-JOIN public.payment p ON r.rental_id = p.rental_id
+ INNER JOIN  public.category c ON fc.category_id = c.category_id
+ INNER JOIN  public.inventory i ON fc.film_id = i.film_id
+ INNER JOIN  public.rental r ON r.inventory_id = i.inventory_id
+ INNER JOIN  public.payment p ON r.rental_id = p.rental_id
 WHERE 
     EXTRACT(YEAR FROM p.payment_date) = EXTRACT(YEAR FROM CURRENT_DATE)
    	AND EXTRACT(QUARTER FROM p.payment_date) = EXTRACT(QUARTER FROM CURRENT_DATE)
@@ -45,7 +45,7 @@ SELECT * FROM public.sales_revenue_by_category_qtr;
   Because the parameter is defined as a DATE data type,
   PostgreSQL will automatically reject structurally invalid dates with a syntax error before the function even executes. 
 
-  INNER JOINs are used to link categories to their corresponding payments. 
+  INNER JOIN s are used to link categories to their corresponding payments. 
   This automatically filters out any categories that have no rental history. 
   The result is calculated using the aggregate function SUM(p.amount) grouped by the category name. 
   The HAVING clause is used to drop any groups where the total revenue equals $0.00.
@@ -54,7 +54,7 @@ SELECT * FROM public.sales_revenue_by_category_qtr;
   the database will immediately throw a native "invalid input syntax for type date" error.
 
   If a category exists in the system but has no related payment records for the specified time, 
-  the INNER JOIN simply excludes that category from the final output. The query will not crash.
+  the INNER JOIN  simply excludes that category from the final output. The query will not crash.
  */
 
 CREATE OR REPLACE FUNCTION public.get_sales_revenue_by_category_qtr(
@@ -68,10 +68,10 @@ AS $$
         sum(p.amount) AS total_revenue 
     FROM 
         public.film_category fc
-    JOIN public.category c ON fc.category_id = c.category_id
-    JOIN public.inventory i ON fc.film_id = i.film_id
-    JOIN public.rental r ON r.inventory_id = i.inventory_id
-    JOIN public.payment p ON r.rental_id = p.rental_id
+     INNER JOIN  public.category c ON fc.category_id = c.category_id
+     INNER JOIN  public.inventory i ON fc.film_id = i.film_id
+     INNER JOIN  public.rental r ON r.inventory_id = i.inventory_id
+     INNER JOIN  public.payment p ON r.rental_id = p.rental_id
     WHERE 
         EXTRACT(YEAR FROM p.payment_date) = EXTRACT(YEAR FROM input_date)
    	    AND EXTRACT(QUARTER FROM p.payment_date) = EXTRACT(QUARTER FROM input_date)
@@ -95,14 +95,14 @@ SELECT * FROM public.get_sales_revenue_by_category_qtr('2030-01-01'::date);
  Most popular is defined by the count of rentals
  
  If two or more films in the same country share the exact same maximum rental count, 
- the JOIN matches all of them, meaning all tied films are returned in the final result set
+ the  INNER JOIN  matches all of them, meaning all tied films are returned in the final result set
  
  If a country is passed in the array but has no active customers or rental history in the database, 
- the JOIN conditions will not be met. That country will simply be excluded from the final output, 
+ the  INNER JOIN  conditions will not be met. That country will simply be excluded from the final output, 
  and the query will execute normally without throwing any errors. But if there is no data on input, if clause will throw an error
  "Input cannot be empty. Please provide at least one country."
 */
-*/
+
 
 
 CREATE OR REPLACE FUNCTION public.most_popular_films_by_countries(
@@ -135,14 +135,14 @@ RETURN QUERY
             f.release_year AS film_release_year,
             COUNT(r.rental_id) AS total_rentals
         FROM public.country cn
-        JOIN public.city ci ON cn.country_id = ci.country_id
-        JOIN public.address a ON ci.city_id = a.city_id
-        JOIN public.customer c ON a.address_id = c.address_id     
-        JOIN public.rental r ON c.customer_id = r.customer_id
-        JOIN public.inventory i ON r.inventory_id = i.inventory_id
-        JOIN public.film f ON i.film_id = f.film_id
-        JOIN public.language l ON f.language_id = l.language_id   
-        WHERE cn.country = ANY(p_countries)                
+         INNER JOIN  public.city ci ON cn.country_id = ci.country_id
+         INNER JOIN  public.address a ON ci.city_id = a.city_id
+         INNER JOIN  public.customer c ON a.address_id = c.address_id     
+         INNER JOIN  public.rental r ON c.customer_id = r.customer_id
+         INNER JOIN  public.inventory i ON r.inventory_id = i.inventory_id
+         INNER JOIN  public.film f ON i.film_id = f.film_id
+         INNER JOIN  public.language l ON f.language_id = l.language_id   
+        WHERE cn.country ILIKE ANY(p_countries)    --added ILIKE to match case-insensetive inputs            
         GROUP BY 
             cn.country, f.title, f.rating, l.name, f.length, f.release_year
     ),
@@ -154,7 +154,7 @@ RETURN QUERY
         FROM film_rental_counts
         GROUP BY country_name
     )
--- joining two cte's
+--  joing two cte's
     SELECT 
         frc.country_name::VARCHAR,
         frc.film_title::VARCHAR,
@@ -163,7 +163,7 @@ RETURN QUERY
         frc.film_length::SMALLINT,
         frc.film_release_year::INT
     FROM film_rental_counts frc
-    JOIN country_max_rentals cmr 
+     INNER JOIN  country_max_rentals cmr 
       ON frc.country_name = cmr.country_name 
      AND frc.total_rentals = cmr.max_rentals;
 
@@ -190,7 +190,7 @@ SELECT * FROM public.most_popular_films_by_countries(ARRAY[]::TEXT[]);
   	
   Performance: 
   	Searches like '%love%' cause slow Full Table Scans. We optimize this with a IF NOT EXISTS check on just two tables, 
-  	preventing the heavy 5-table JOIN if no movie is found
+  	preventing the heavy 5-table  INNER JOIN  if no movie is found
   	
   Multiple matches: 
   	A FOR loop iterates through all matches, increments a counter, and uses RETURN NEXT to append each row to the final table
@@ -222,7 +222,7 @@ BEGIN
 	IF NOT EXISTS (
         SELECT 1 
         FROM public.film f 
-        JOIN public.inventory i ON f.film_id = i.film_id 
+         INNER JOIN  public.inventory i ON f.film_id = i.film_id 
         WHERE f.title ILIKE film_title
     ) THEN
         RAISE EXCEPTION 'Movie matching "%" was not found in stock.', film_title;
@@ -236,10 +236,10 @@ BEGIN
             (c.first_name || ' ' || c.last_name) AS c_name,
             r.rental_date AS r_date
 	FROM public.customer c
-		JOIN public.rental r on c.customer_id = r.customer_id
-		JOIN public.inventory i on r.inventory_id = i.inventory_id
-		JOIN public.film f on i.film_id = f.film_id
-		JOIN public.language l on f.language_id = l.language_id
+		 INNER JOIN  public.rental r on c.customer_id = r.customer_id
+		 INNER JOIN  public.inventory i on r.inventory_id = i.inventory_id
+		 INNER JOIN  public.film f on i.film_id = f.film_id
+		 INNER JOIN  public.language l on f.language_id = l.language_id
 	WHERE f.title ILIKE film_title
 ) LOOP 
 		"Row_num"       := counter;
