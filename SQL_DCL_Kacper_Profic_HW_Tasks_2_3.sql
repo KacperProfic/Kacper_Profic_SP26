@@ -25,25 +25,26 @@ Provide SQL query showing the error message when access is restricted
 
 */
 
-CREATE ROLE rentaluser WITH LOGIN PASSWORD 'rentalpassword';
+CREATE ROLE IF NOT EXISTS rentaluser WITH LOGIN PASSWORD 'rentalpassword';
+GRANT CONNECT ON DATABASE dvd_rental TO rentaluser;
 
-GRANT SELECT ON customer TO rentaluser;
+GRANT SELECT ON public.customer TO rentaluser;
 
 SET ROLE rentaluser;
 
-SELECT * FROM customer; -- SELECT works as expected
+SELECT * FROM public.customer; -- SELECT works as expected
 
-UPDATE customer SET first_name = 'JOHN' WHERE customer_id = 1; -- access denied 
+UPDATE public.customer SET first_name = 'JOHN' WHERE customer_id = 1; -- access denied 
 
 -- SQL Error [42501]: ERROR: permission denied for table customer
 
 RESET ROLE;
 
-CREATE ROLE rental nologin;
+CREATE ROLE IF NOT EXISTS rental nologin;
 
 GRANT rental TO rentaluser;
 
-GRANT INSERT, UPDATE ON rental TO rental;
+GRANT INSERT, UPDATE ON public.rental TO rental;
 
 SET ROLE rentaluser;
 
@@ -72,15 +73,22 @@ VALUES (99999, CURRENT_TIMESTAMP, 2, 2, 3); --access denied
 RESET ROLE;
 
 
-SELECT 
-    c.first_name, 
-    c.last_name, 
-    (SELECT count(*) FROM public.rental WHERE customer_id = c.customer_id) AS rentals,
-    (SELECT count(*) FROM public.payment WHERE customer_id = c.customer_id) AS payments
-FROM public.customer c
-WHERE UPPER(c.first_name) = 'SUSAN' AND UPPER(c.last_name) = 'WILSON';
+DO $$
+DECLARE
+    v_role text;
+BEGIN
+    SELECT 'client_' || LOWER(first_name) || '_' || LOWER(last_name) INTO v_role
+    FROM public.customer
+    WHERE EXISTS (SELECT 1 FROM public.rental WHERE customer_id = customer.customer_id)
+      AND EXISTS (SELECT 1 FROM public.payment WHERE customer_id = customer.customer_id)
+    LIMIT 1;
 
-CREATE ROLE client_susan_wilson WITH LOGIN PASSWORD 'susan';
+    EXECUTE format('CREATE ROLE IF NOT EXISTS %I WITH LOGIN PASSWORD ''password''', v_role);
+  	EXECUTE format('GRANT CONNECT ON DATABASE dvd_rental TO %I', v_role);
+    EXECUTE format('GRANT SELECT ON public.rental, public.payment, public.customer TO %I', v_role);
+
+     RAISE NOTICE 'Created role: %', v_role;
+END $$;
 
 /*
 
@@ -98,18 +106,15 @@ denied access to other users’ records
 ALTER TABLE public.rental ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment ENABLE ROW LEVEL SECURITY;
 
-GRANT SELECT ON public.rental TO client_susan_wilson;
-GRANT SELECT ON public.payment TO client_susan_wilson;
-GRANT SELECT ON public.customer TO client_susan_wilson;
 
 
 CREATE POLICY susan_rental_policy ON public.rental
-FOR SELECT TO client_susan_wilson
-USING (customer_id = (SELECT customer_id FROM public.customer WHERE UPPER(first_name) = 'SUSAN' AND UPPER(last_name) = 'WILSON'));
+FOR SELECT
+USING (customer_id = (SELECT customer_id FROM public.customer WHERE 'client_' || LOWER(first_name) || '_' || LOWER(last_name) = current_user));
 
 CREATE POLICY susan_payment_policy ON public.payment
-FOR SELECT TO client_susan_wilson
-USING (customer_id = (SELECT customer_id FROM public.customer WHERE UPPER(first_name) = 'SUSAN' AND UPPER(last_name) = 'WILSON'));
+FOR SELECT
+USING (customer_id = (SELECT customer_id FROM public.customer WHERE 'client_' || LOWER(first_name) || '_' || LOWER(last_name) = current_user));
 
 SET ROLE client_susan_wilson;
 
@@ -121,3 +126,5 @@ SELECT * FROM public.rental WHERE customer_id = 999; -- If we try to find rental
 RESET ROLE;
 
 SELECT current_user;
+
+SELECT version();
