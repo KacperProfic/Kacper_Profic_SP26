@@ -10,8 +10,8 @@ WITH customer_sales AS (
         s.cust_id, 
         SUM(s.amount_sold) AS total_sales
     FROM sh.sales s
-    JOIN sh.channels ch ON s.channel_id = ch.channel_id
-    JOIN sh.customers cu ON s.cust_id = cu.cust_id
+    INNER JOIN sh.channels ch ON s.channel_id = ch.channel_id
+    INNER JOIN sh.customers cu ON s.cust_id = cu.cust_id
     GROUP BY 
         ch.channel_desc, 
         cu.cust_last_name, 
@@ -68,10 +68,10 @@ FROM crosstab(
         t.calendar_quarter_number,
         SUM(s.amount_sold) AS amount
     FROM sh.sales s
-    JOIN sh.products p ON s.prod_id = p.prod_id
-    JOIN sh.times t ON s.time_id = t.time_id
-    JOIN sh.customers c ON s.cust_id = c.cust_id
-    JOIN sh.countries co ON c.country_id = co.country_id
+   INNER JOIN sh.products p ON s.prod_id = p.prod_id
+   INNER JOIN sh.times t ON s.time_id = t.time_id
+   INNER JOIN sh.customers c ON s.cust_id = c.cust_id
+   INNER JOIN sh.countries co ON c.country_id = co.country_id
     WHERE 
 		UPPER(p.prod_category) = 'PHOTO'
 		AND UPPER(co.country_region) = 'ASIA' 
@@ -105,9 +105,9 @@ WITH customer_sales AS (
         c.cust_first_name, 
         SUM(s.amount_sold) AS total_sales
     FROM sh.sales s
-    JOIN sh.channels ch ON s.channel_id = ch.channel_id
-    JOIN sh.customers c ON s.cust_id = c.cust_id
-    JOIN sh.times t ON s.time_id = t.time_id
+   INNER JOIN sh.channels ch ON s.channel_id = ch.channel_id
+   INNER JOIN sh.customers c ON s.cust_id = c.cust_id
+   INNER JOIN sh.times t ON s.time_id = t.time_id
     WHERE 
         t.calendar_year IN (1998, 1999, 2001)
     GROUP BY 
@@ -152,10 +152,10 @@ SUM(CASE WHEN UPPER(co.country_region) = 'AMERICAS' THEN s.amount_sold ELSE 0 EN
 SUM(CASE WHEN UPPER(co.country_region) = 'EUROPE' THEN s.amount_sold ELSE 0 END) AS "Europe SALES"
 
 FROM sh.sales s
-JOIN sh.products p ON s.prod_id = p.prod_id
-JOIN sh.times t ON s.time_id = t.time_id
-JOIN sh.customers c ON s.cust_id = c.cust_id
-JOIN sh.countries co ON c.country_id = co.country_id
+INNER JOIN sh.products p ON s.prod_id = p.prod_id
+INNER JOIN sh.times t ON s.time_id = t.time_id
+INNER JOIN sh.customers c ON s.cust_id = c.cust_id
+INNER JOIN sh.countries co ON c.country_id = co.country_id
 
 WHERE 
     t.calendar_month_desc IN ('2000-01', '2000-02', '2000-03')
