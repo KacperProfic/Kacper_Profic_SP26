@@ -3,8 +3,11 @@ CREATE DATABASE real_estate_agency;
 CREATE SCHEMA IF NOT EXISTS estate;
 
 CREATE TABLE IF NOT EXISTS estate.agency_expenses(
+-- GENERATED ALWAYS AS IDENTITY is a modern standard in PostgreSQL. It replaces SERIAL type
 expense_id INT GENERATED ALWAYS AS IDENTITY,
 category VARCHAR(100),
+-- NUMERIC is crucial for financial data 
+-- it prevents floating-point precision errors during calculations.
 amount NUMERIC(12, 2) NOT NULL,
 expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
 description TEXT,
@@ -12,6 +15,7 @@ last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_agency_expenses PRIMARY KEY (expense_id),
+-- CHECK constraint prevents negative expenses from being inserted.
 CONSTRAINT chk_expenses_amount_positive CHECK (amount >= 0)
 );
 
@@ -46,12 +50,14 @@ last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_addresses PRIMARY KEY (address_id),
+-- FOREIGN KEY guarantees referential integrity - you cannot add an address in a non-existent district
 CONSTRAINT fk_addresses_districts FOREIGN KEY (district_id) REFERENCES estate.districts (district_id)
 );
 
 CREATE TABLE IF NOT EXISTS estate.neighborhood_statistics(
 stat_id INT GENERATED ALWAYS AS IDENTITY,
 district_id INT NOT NULL,
+-- date_trunc truncates the date to the first day of the month
 recorded_month DATE NOT NULL DEFAULT date_trunc('month', current_date),
 avg_price_per_sqm NUMERIC(12,2) NOT NULL,
 avg_days_on_market INT,
@@ -60,7 +66,9 @@ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_neighborhood_statistics PRIMARY KEY (stat_id),
 CONSTRAINT fk_neighborhood_statistics_districts FOREIGN KEY (district_id) REFERENCES estate.districts (district_id),
+-- Unique index on a pair of columns ensures only one statistical entry per district in a given month
 CONSTRAINT uq_district_month UNIQUE (district_id, recorded_month),
+-- Both prices and the number of days on the market cannot be less than zero.
 CONSTRAINT chk_neighborhood_price_positive CHECK (avg_price_per_sqm >= 0),
 CONSTRAINT chk_neighborhood_days_positive CHECK (avg_days_on_market >= 0)
 );
@@ -73,14 +81,18 @@ address_id INT NOT NULL,
 first_name VARCHAR(200) NOT NULL,
 last_name VARCHAR(200) NOT NULL,
 role employee_role NOT NULL,
+-- UNIQUE prevents registering two employees with the same email address.
 email VARCHAR(100) NOT NULL UNIQUE,
 phone_number VARCHAR(50) NOT NULL,
+-- (Soft Delete) instead of removing the record, we set is_active to FALSE
+-- This preserves the history of transactions assigned to this employee
 is_active BOOLEAN NOT NULL DEFAULT TRUE,
 last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_employees PRIMARY KEY (employee_id),
 CONSTRAINT fk_employees_addresses FOREIGN KEY (address_id) REFERENCES estate.addresses (address_id),
+-- Simple email format validation at the database level.
 CONSTRAINT chk_employees_email_format CHECK (email LIKE '%@%.%')
 );
 
@@ -100,6 +112,7 @@ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_clients PRIMARY KEY (client_id),
 CONSTRAINT fk_clients_addresses FOREIGN KEY (address_id) REFERENCES estate.addresses(address_id),
+-- Simple pattern matching constraint.
 CONSTRAINT chk_clients_email_format CHECK(email LIKE '%@%.%')
 
 );
@@ -113,12 +126,14 @@ offer_type offer_type NOT NULL,
 room_count INT NOT NULL,
 current_price NUMERIC(10, 2) NOT NULL,
 meterage NUMERIC(8,2) NOT NULL,
+-- The value is calculated automatically upon INSERT/UPDATE  and saved to disk
 price_per_sqm NUMERIC(10,2) GENERATED ALWAYS AS (current_price/meterage) STORED,
 last_updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_properties PRIMARY KEY (property_id),
 CONSTRAINT fk_properties_addresses FOREIGN KEY(address_id) REFERENCES estate.addresses(address_id),
+-- A property must have at least 1 room and a meterage strictly greater than 0.
 CONSTRAINT chk_properties_room_count CHECK(room_count > 0),
 CONSTRAINT chk_properties_meterage CHECK(meterage > 0)
 );
@@ -137,6 +152,8 @@ CONSTRAINT pk_transactions PRIMARY KEY (transaction_id),
 CONSTRAINT fk_transactions_clients FOREIGN KEY (client_id) REFERENCES estate.clients(client_id),
 CONSTRAINT fk_transactions_properties FOREIGN KEY (property_id) REFERENCES estate.properties(property_id),
 CONSTRAINT fk_transactions_employees FOREIGN KEY (employee_id) REFERENCES estate.employees(employee_id),
+-- Ensures that the final sale or rent price is not negative, 
+-- avoiding mathematical anomalies in financial reports.
 CONSTRAINT chk_transactions_final_price CHECK(final_price >= 0)
 
 
@@ -163,6 +180,7 @@ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 CONSTRAINT pk_property_price_history PRIMARY KEY (history_id),
 
 CONSTRAINT fk_property_price_history_properties FOREIGN KEY (property_id) REFERENCES estate.properties(property_id),
+-- Validates that historical prices are logical.
 CONSTRAINT chk_history_price_positive CHECK (historical_price >= 0)
 
 );
@@ -179,6 +197,7 @@ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 CONSTRAINT pk_transaction_commissions PRIMARY KEY (commission_id),
 CONSTRAINT fk_transaction_commissions_transactions FOREIGN KEY (transaction_id) REFERENCES estate.transactions(transaction_id),
+-- Ensures the commission or fee collected is a positive value.
 CONSTRAINT chk_commissions_amount_positive CHECK (amount >= 0)
 );
 
@@ -205,6 +224,9 @@ ALTER COLUMN category SET NOT NULL;
 /*
  * **** DML **** 
  * Inserting values into tables
+ *
+ * Bypassing duplicate entries using the WHERE NOT EXISTS construct prevents errors 
+ * when re-running the script.
  * 
  */
 
@@ -501,7 +523,7 @@ RETURNS VOID
 LANGUAGE plpgsql
 AS $$
 BEGIN
-
+--verifying input data before performing any operation.
 	IF p_id IS NULL THEN
         RAISE EXCEPTION 'Specify the employee id!';
     END IF;
@@ -513,7 +535,8 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM estate.employees WHERE employee_id = p_id) THEN
         RAISE EXCEPTION 'There is no employee with such ID: %!', p_id;
     END IF;
-
+-- Checking if the column exists in the system catalog, 
+-- securing the dynamic EXECUTE query.
     IF NOT EXISTS (
         SELECT 1 
         FROM information_schema.columns 
@@ -536,7 +559,7 @@ BEGIN
 
 END;
 $$;
-SELECT first_name FROM estate.employees WHERE employee_id = 1
+SELECT first_name FROM estate.employees WHERE employee_id = 1;
 SELECT estate.update_data(1, 'first_name', 'Filip');
 
 
@@ -567,7 +590,7 @@ RAISE EXCEPTION 'Client with email % not found!', p_client_email;
 
 	SELECT employee_id INTO v_employee_id FROM estate.employees WHERE email = p_employee_email;
 	IF v_employee_id IS NULL THEN
-	RAISE EXCEPTION 'Employee with email % not found!', p_employe_email;
+	RAISE EXCEPTION 'Employee with email % not found!', p_employee_email;
 	END IF;
 	
 	SELECT address_id INTO v_address_id FROM estate.addresses a INNER JOIN estate.districts d ON 
@@ -615,8 +638,8 @@ SELECT email FROM estate.employees LIMIT 1;
 
 SELECT d.city, a.street, a.number_of_building 
 FROM estate.addresses a
-JOIN estate.districts d ON a.district_id = d.district_id
-JOIN estate.properties p ON p.address_id = a.address_id
+INNER JOIN estate.districts d ON a.district_id = d.district_id
+INNER JOIN estate.properties p ON p.address_id = a.address_id
 LIMIT 1;
 
 --Kraków Floriańska 12
@@ -651,7 +674,8 @@ SELECT
     SUM(t.final_price) AS total_sales_volume,
     ROUND(AVG(t.final_price), 2) AS average_sale_price
 FROM estate.transactions t
-JOIN estate.employees e ON t.employee_id = e.employee_id
+INNER JOIN estate.employees e ON t.employee_id = e.employee_id
+-- Restricting results to the last 3 months
 WHERE t.transaction_date >= current_date - INTERVAL '3 months'
 GROUP BY 
     e.first_name, 
@@ -675,18 +699,20 @@ BEGIN
 END
 $$;
 
-
+-- Granting usage privileges on the schema
 GRANT USAGE ON SCHEMA estate TO readonly_group;
 
+-- Granting read access to all current tables
 GRANT SELECT ON ALL TABLES IN SCHEMA estate TO readonly_group;
 
+-- All new tables will automatically be readable for the readonly_group.
 ALTER DEFAULT PRIVILEGES IN SCHEMA estate 
 GRANT SELECT ON TABLES TO readonly_group;
 
-
+-- Assigning the readonly group to the manager user
+GRANT readonly_group TO manager;
 
 -- check
-
 SET ROLE manager;
 
 SELECT current_role;
