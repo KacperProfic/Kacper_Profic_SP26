@@ -27,7 +27,7 @@ WITH Sales AS (
     INNER JOIN sh.customers cu ON s.cust_id = cu.cust_id 
     INNER JOIN sh.countries co ON cu.country_id = co.country_id
     WHERE t.calendar_year IN (1998, 1999, 2000, 2001)
-      AND co.country_region IN ('Americas', 'Asia', 'Europe')
+      AND UPPER(co.country_region) IN ('AMERICAS', 'ASIA', 'EUROPE')
     GROUP BY co.country_region, t.calendar_year, ch.channel_desc
 ),
 
@@ -103,9 +103,9 @@ CalculatedMetrics AS (
         SUM(sales) OVER (PARTITION BY calendar_week_number ORDER BY time_id) AS cum_sum,
         
         CASE 
-            WHEN day_name LIKE 'Monday%' THEN 
+            WHEN day_name ILIKE 'Monday%' THEN 
                 AVG(sales) OVER (ORDER BY time_id ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING)
-            WHEN day_name LIKE 'Friday%' THEN 
+            WHEN day_name ILIKE 'Friday%' THEN 
                 AVG(sales) OVER (ORDER BY time_id ROWS BETWEEN 1 PRECEDING AND 2 FOLLOWING)
             ELSE 
                 AVG(sales) OVER (ORDER BY time_id ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
