@@ -2,30 +2,34 @@ PASSING_GRADE = 8
 
 
 class Trainee:
+
+    homework_points: int = 2
+    lecture_points: int = 1
+
     def __init__(self, name, surname):
         self.name = name
         self.surname = surname
-        self.visited_lectures = 0
-        self.done_home_tasks = 0
-        self.missed_lectures = 0
-        self.missed_home_tasks = 0
-        self.mark = 0
+        self.visited_lectures: int = 0
+        self.done_home_tasks: int = 0
+        self.missed_lectures: int = 0
+        self.missed_home_tasks: int = 0
+        self.mark: int = 0
 
     def visit_lecture(self):
-        self.visited_lectures += 1
-        self._add_points(1)
+        self.visited_lectures += Trainee.lecture_points
+        self._add_points(Trainee.lecture_points)
 
     def do_homework(self):
-        self.done_home_tasks += 2
-        self._add_points(2)
+        self.done_home_tasks += Trainee.homework_points
+        self._add_points(Trainee.homework_points)
 
     def miss_lecture(self):
-        self.missed_lectures -= 1
-        self._subtract_points(1)
+        self.missed_lectures -= Trainee.lecture_points
+        self._subtract_points(Trainee.lecture_points)
 
     def miss_homework(self):
-        self.missed_home_tasks -= 2
-        self._subtract_points(2)
+        self.missed_home_tasks -= Trainee.homework_points
+        self._subtract_points(Trainee.homework_points)
 
     def _add_points(self, points: int):
         self.mark = min(10, self.mark + points)
@@ -34,10 +38,10 @@ class Trainee:
         self.mark = max(0, self.mark - points)
 
     def is_passed(self):
-        if self.mark >= 8:
+        if self.mark >= PASSING_GRADE:
             print("Good job!")
         else:
-            print(f"You need to get {8 - self.mark} more points. Try to do your best!")
+            print(f"You need to get {PASSING_GRADE - self.mark} more points. Try to do your best!")
 
     def __str__(self):
         status = (
