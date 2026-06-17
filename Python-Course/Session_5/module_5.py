@@ -105,3 +105,4 @@ def task_5():
             print(int(result))
         else:
             print(result)
+
