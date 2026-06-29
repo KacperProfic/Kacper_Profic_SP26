@@ -6,7 +6,7 @@ CREATE SCHEMA IF NOT EXISTS sa_b2b;
 CREATE SCHEMA IF NOT EXISTS sa_b2c;
 
 
-CREATE FOREIGN TABLE sa_b2b.ext_b2b_wholesale (
+CREATE FOREIGN TABLE IF NOT EXISTS sa_b2b.ext_b2b_wholesale (
     category_id VARCHAR(255),
     category_name VARCHAR(255),
     product_id VARCHAR(255),
@@ -55,9 +55,9 @@ OPTIONS (
     delimiter ';' 
 );
 
-SELECT * FROM sa_b2b.ext_b2b_wholesale
+SELECT * FROM sa_b2b.ext_b2b_wholesale;
 
-CREATE TABLE sa_b2b.src_b2b_wholesale (
+CREATE TABLE IF NOT EXISTS sa_b2b.src_b2b_wholesale (
     category_id VARCHAR(255),
     category_name VARCHAR(255),
     product_id VARCHAR(255),
@@ -101,7 +101,7 @@ CREATE TABLE sa_b2b.src_b2b_wholesale (
 );
 
 
-CREATE FOREIGN TABLE sa_b2c.ext_b2c_retail (
+CREATE FOREIGN TABLE IF NOT EXISTS sa_b2c.ext_b2c_retail (
     category_id VARCHAR(255),
     category_name VARCHAR(255),
     product_id VARCHAR(255),
@@ -148,9 +148,9 @@ OPTIONS (
     delimiter ';' 
 );
 
-SELECT *FROM sa_b2c.ext_b2c_retail
+SELECT *FROM sa_b2c.ext_b2c_retail;
 
-CREATE TABLE sa_b2c.src_b2c_retail (
+CREATE TABLE IF NOT EXISTS sa_b2c.src_b2c_retail (
     category_id VARCHAR(255),
     category_name VARCHAR(255),
     product_id VARCHAR(255),
