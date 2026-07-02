@@ -1,4 +1,5 @@
-CREATE TABLE dim_date (
+BEGIN;
+CREATE TABLE IF NOT EXISTS dwh.dim_date (
     date_id BIGINT PRIMARY KEY,    
     full_date DATE NOT NULL,       
     day_of_week INT,
@@ -15,7 +16,7 @@ CREATE TABLE dim_date (
 );
 
 
-INSERT INTO dim_date (
+INSERT INTO dwh.dim_date (
     date_id, 
     full_date, 
     day_of_week, 
@@ -53,3 +54,6 @@ FROM (
         '1 day'::interval
     ) AS datum
 ) AS date_list
+ON CONFLICT (date_surr_id) DO NOTHING;
+COMMIT;
+
