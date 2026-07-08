@@ -1,3 +1,5 @@
+BEGIN;
+
 INSERT INTO sa_b2b.src_b2b_wholesale (
     category_id, category_name, product_id, product_name, description, 
     description_detail_3, description_detail_4, standard_cost, list_price, 
@@ -29,7 +31,7 @@ FROM (
 ) subquery
 WHERE rn = 1;
 
-select * from SA_B2B.SRC_B2B_WHOLESALE SBBW 
+--select * from SA_B2B.SRC_B2B_WHOLESALE SBBW;
 
 INSERT INTO sa_b2c.SRC_B2C_RETAIL  (
     category_id, category_name, product_id, product_name, description, 
@@ -61,7 +63,7 @@ FROM (
 WHERE rn = 1;
 
 
-select * from SA_B2C.SRC_B2C_RETAIL SBCR 
+--select * from SA_B2C.SRC_B2C_RETAIL SBCR;
 
 /*
  * 	Please reiterate the purpose of staging area and explain why it is not possible to load data directly into the 3NF layer?
@@ -71,5 +73,5 @@ select * from SA_B2C.SRC_B2C_RETAIL SBCR
  * and we do not have to request data from the original source 
  * 
  */
-
+COMMIT;
 
