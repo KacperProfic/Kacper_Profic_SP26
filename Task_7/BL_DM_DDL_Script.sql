@@ -1,8 +1,14 @@
+BEGIN;
+
 CREATE SCHEMA IF NOT EXISTS bl_dm;
 
+-- SEKWENCJE
+CREATE SEQUENCE IF NOT EXISTS bl_dm.seq_dim_employee START 1;
+CREATE SEQUENCE IF NOT EXISTS bl_dm.seq_dim_customer_scd START 1;
+CREATE SEQUENCE IF NOT EXISTS bl_dm.seq_dim_warehouse START 1;
+CREATE SEQUENCE IF NOT EXISTS bl_dm.seq_dim_product START 1;
 
 -- DIM_DATE
-
 CREATE TABLE IF NOT EXISTS bl_dm.dim_date (
     date_id BIGINT NOT NULL,
     full_date DATE NOT NULL,
@@ -20,11 +26,9 @@ CREATE TABLE IF NOT EXISTS bl_dm.dim_date (
     CONSTRAINT pk_dim_date PRIMARY KEY (date_id)
 );
 
-
 -- DIM_EMPLOYEE
-
 CREATE TABLE IF NOT EXISTS bl_dm.dim_employee (
-    employee_surr_id BIGINT NOT NULL,
+    employee_surr_id BIGINT DEFAULT nextval('bl_dm.seq_dim_employee') NOT NULL,
     employee_src_id VARCHAR(255) NOT NULL,
     employee_name VARCHAR(100) NOT NULL,
     employee_role VARCHAR(100),
@@ -36,11 +40,9 @@ CREATE TABLE IF NOT EXISTS bl_dm.dim_employee (
     CONSTRAINT pk_dim_employee PRIMARY KEY (employee_surr_id)
 );
 
-
 -- DIM_CUSTOMER_SCD
-
 CREATE TABLE IF NOT EXISTS bl_dm.dim_customer_scd (
-    customer_surr_id BIGINT NOT NULL,
+    customer_surr_id BIGINT DEFAULT nextval('bl_dm.seq_dim_customer_scd') NOT NULL,
     customer_src_id VARCHAR(255) NOT NULL,
     customer_name VARCHAR(200) NOT NULL,
     customer_type VARCHAR(100),
@@ -64,7 +66,7 @@ CREATE TABLE IF NOT EXISTS bl_dm.dim_customer_scd (
 
 -- DIM_WAREHOUSE
 CREATE TABLE IF NOT EXISTS bl_dm.dim_warehouse (
-    warehouse_surr_id BIGINT NOT NULL,
+    warehouse_surr_id BIGINT DEFAULT nextval('bl_dm.seq_dim_warehouse') NOT NULL,
     warehouse_src_id VARCHAR(255) NOT NULL,
     address VARCHAR(255),
     city VARCHAR(100),
@@ -87,7 +89,7 @@ CREATE TABLE IF NOT EXISTS bl_dm.dim_warehouse (
 
 -- DIM_PRODUCT
 CREATE TABLE IF NOT EXISTS bl_dm.dim_product (
-    product_surr_id BIGINT NOT NULL,
+    product_surr_id BIGINT DEFAULT nextval('bl_dm.seq_dim_product') NOT NULL,
     product_src_id VARCHAR(255) NOT NULL,
     product_name VARCHAR(150) NOT NULL,
     description VARCHAR(255),
@@ -134,3 +136,5 @@ CREATE TABLE IF NOT EXISTS bl_dm.fct_sales (
     CONSTRAINT fk_fct_employee FOREIGN KEY (employee_surr_id) REFERENCES bl_dm.dim_employee(employee_surr_id),
     CONSTRAINT fk_fct_warehouse FOREIGN KEY (warehouse_surr_id) REFERENCES bl_dm.dim_warehouse(warehouse_surr_id)
 );
+
+COMMIT;
