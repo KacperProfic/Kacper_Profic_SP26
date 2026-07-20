@@ -235,29 +235,57 @@ COMMIT;
 
 -- 7. EMPLOYEE
 BEGIN;
-UPDATE BL_3NF.ce_employee e
-SET employee_name = stg.employee_name, department = stg.department, update_dt = CURRENT_DATE
-FROM (
-    SELECT COALESCE(CAST(employee_id AS VARCHAR), 'N/A') AS employee_src_id, src_entity,
-           COALESCE(MAX(CAST(employee_name AS TEXT)), 'N/A') AS employee_name, COALESCE(MAX(CAST(department AS TEXT)), 'Sales') AS department
-    FROM (
-        SELECT employee_id, employee_name, department, 'sa_b2b.src_b2b_wholesale' AS src_entity FROM sa_b2b.src_b2b_wholesale
-        UNION ALL SELECT employee_id, employee_name, department, 'sa_b2c.src_b2c_retail' AS src_entity FROM sa_b2c.src_b2c_retail
-    ) s GROUP BY employee_id, src_entity
-) stg
-WHERE e.employee_src_id = stg.employee_src_id AND e.source_entity = stg.src_entity AND (e.employee_name != stg.employee_name OR e.department != stg.department);
 
-INSERT INTO BL_3NF.ce_employee (employee_name, department, employee_src_id, source_system, source_entity, insert_dt, update_dt)
-SELECT stg.employee_name, stg.department, stg.employee_src_id, 'STAGING', stg.src_entity, CURRENT_DATE, CURRENT_DATE
+
+UPDATE BL_3NF.ce_employee e
+SET employee_name = stg.employee_name, 
+    employee_role = stg.employee_role,
+    department = stg.department, 
+    update_dt = CURRENT_DATE
 FROM (
-    SELECT COALESCE(CAST(employee_id AS VARCHAR), 'N/A') AS employee_src_id, src_entity,
-           COALESCE(MAX(CAST(employee_name AS TEXT)), 'N/A') AS employee_name, COALESCE(MAX(CAST(department AS TEXT)), 'Sales') AS department
+    SELECT COALESCE(CAST(employee_id AS VARCHAR), 'N/A') AS employee_src_id, 
+           src_entity,
+           COALESCE(MAX(CAST(employee_name AS TEXT)), 'N/A') AS employee_name, 
+           COALESCE(MAX(CAST(employee_role AS TEXT)), 'N/A') AS employee_role,
+           COALESCE(MAX(CAST(department AS TEXT)), 'Sales') AS department
     FROM (
-        SELECT employee_id, employee_name, department, 'sa_b2b.src_b2b_wholesale' AS src_entity FROM sa_b2b.src_b2b_wholesale
-        UNION ALL SELECT employee_id, employee_name, department, 'sa_b2c.src_b2c_retail' AS src_entity FROM sa_b2c.src_b2c_retail
-    ) s GROUP BY employee_id, src_entity
+        SELECT employee_id, employee_name, employee_role, department, 'sa_b2b.src_b2b_wholesale' AS src_entity 
+        FROM sa_b2b.src_b2b_wholesale
+        UNION ALL 
+        SELECT employee_id, employee_name, employee_role, department, 'sa_b2c.src_b2c_retail' AS src_entity 
+        FROM sa_b2c.src_b2c_retail
+    ) s 
+    GROUP BY employee_id, src_entity
 ) stg
-WHERE NOT EXISTS (SELECT 1 FROM BL_3NF.ce_employee e WHERE e.employee_src_id = stg.employee_src_id AND e.source_entity = stg.src_entity);
+WHERE e.employee_src_id = stg.employee_src_id 
+  AND e.source_entity = stg.src_entity 
+  AND (e.employee_name != stg.employee_name 
+       OR COALESCE(e.employee_role, '') != stg.employee_role
+       OR e.department != stg.department);
+
+INSERT INTO BL_3NF.ce_employee (employee_name, employee_role, department, employee_src_id, source_system, source_entity, insert_dt, update_dt)
+SELECT stg.employee_name, stg.employee_role, stg.department, stg.employee_src_id, 'STAGING', stg.src_entity, CURRENT_DATE, CURRENT_DATE
+FROM (
+    SELECT COALESCE(CAST(employee_id AS VARCHAR), 'N/A') AS employee_src_id, 
+           src_entity,
+           COALESCE(MAX(CAST(employee_name AS TEXT)), 'N/A') AS employee_name, 
+           COALESCE(MAX(CAST(employee_role AS TEXT)), 'N/A') AS employee_role,
+           COALESCE(MAX(CAST(department AS TEXT)), 'Sales') AS department
+    FROM (
+        SELECT employee_id, employee_name, employee_role, department, 'sa_b2b.src_b2b_wholesale' AS src_entity 
+        FROM sa_b2b.src_b2b_wholesale
+        UNION ALL 
+        SELECT employee_id, employee_name, employee_role, department, 'sa_b2c.src_b2c_retail' AS src_entity 
+        FROM sa_b2c.src_b2c_retail
+    ) s 
+    GROUP BY employee_id, src_entity
+) stg
+WHERE NOT EXISTS (
+    SELECT 1 FROM BL_3NF.ce_employee e 
+    WHERE e.employee_src_id = stg.employee_src_id 
+      AND e.source_entity = stg.src_entity
+);
+
 COMMIT;
 
 
@@ -324,3 +352,4 @@ WHERE NOT EXISTS (
     SELECT 1 FROM BL_3NF.ce_sales f WHERE f.order_src_id = COALESCE(CAST(stg.order_id AS VARCHAR), 'N/A') AND f.source_entity = CAST(stg.src_entity AS VARCHAR)
 );
 COMMIT;
+
