@@ -1,0 +1,3 @@
+global:
+  powerbi_url: https://playground.powerbi.com/en-us/showcases-gallery
+  delay: 20
