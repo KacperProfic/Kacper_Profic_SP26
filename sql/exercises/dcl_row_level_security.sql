@@ -25,7 +25,13 @@ Provide SQL query showing the error message when access is restricted
 
 */
 
-CREATE ROLE IF NOT EXISTS rentaluser WITH LOGIN PASSWORD 'rentalpassword';
+-- PostgreSQL has no CREATE ROLE IF NOT EXISTS, so existence is checked in pg_roles.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rentaluser') THEN
+        CREATE ROLE rentaluser WITH LOGIN PASSWORD 'rentalpassword';
+    END IF;
+END $$;
 GRANT CONNECT ON DATABASE dvd_rental TO rentaluser;
 
 GRANT SELECT ON public.customer TO rentaluser;
@@ -40,7 +46,12 @@ UPDATE public.customer SET first_name = 'JOHN' WHERE customer_id = 1; -- access 
 
 RESET ROLE;
 
-CREATE ROLE IF NOT EXISTS rental nologin;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rental') THEN
+        CREATE ROLE rental NOLOGIN;
+    END IF;
+END $$;
 
 GRANT rental TO rentaluser;
 
@@ -83,7 +94,9 @@ BEGIN
       AND EXISTS (SELECT 1 FROM public.payment WHERE customer_id = customer.customer_id)
     LIMIT 1;
 
-    EXECUTE format('CREATE ROLE IF NOT EXISTS %I WITH LOGIN PASSWORD ''password''', v_role);
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
+        EXECUTE format('CREATE ROLE %I WITH LOGIN PASSWORD ''password''', v_role);
+    END IF;
   	EXECUTE format('GRANT CONNECT ON DATABASE dvd_rental TO %I', v_role);
     EXECUTE format('GRANT SELECT ON public.rental, public.payment, public.customer TO %I', v_role);
 
