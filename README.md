@@ -1,6 +1,4 @@
-# EPAM Data Analytics Engineering Training (2026)
-
-My work from EPAM's Data Analytics Engineering program: relational database design, analytical SQL, dimensional modeling and Python.
+# Data Analytics Engineering Training
 
 ## Highlights
 
